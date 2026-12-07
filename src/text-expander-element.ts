@@ -214,6 +214,8 @@ class TextExpander {
   async onInput() {
     if (this.justPasted) {
       this.justPasted = false
+      this.match = null
+      this.deactivate()
       return
     }
 

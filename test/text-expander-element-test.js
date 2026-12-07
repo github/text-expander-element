@@ -508,6 +508,73 @@ describe('text-expander element', function () {
     })
   })
 
+  for (const inputTag of ['input', 'textarea']) {
+    describe(`paste invalidation with ${inputTag}`, function () {
+      let expander
+      let input
+      let menu
+      let resolve
+      let requests
+
+      beforeEach(function () {
+        expander = document.createElement('text-expander')
+        expander.keys = ':'
+        input = document.createElement(inputTag)
+        if (inputTag === 'input') input.type = 'text'
+        expander.append(input)
+        document.body.append(expander)
+        menu = document.createElement('ul')
+        const item = document.createElement('li')
+        item.setAttribute('role', 'option')
+        item.textContent = ':a'
+        menu.append(item)
+        requests = 0
+        expander.addEventListener('text-expander-change', event => {
+          requests++
+          event.detail.provide(
+            new Promise(done => {
+              resolve = done
+            })
+          )
+        })
+        input.focus()
+      })
+
+      afterEach(function () {
+        document.body.innerHTML = ''
+      })
+
+      for (const active of [false, true]) {
+        it(`discards suggestions when paste occurs with ${active ? 'an active menu' : 'a pending provider'}`, async function () {
+          triggerInput(input, ':a')
+          if (active) {
+            resolve({matched: true, fragment: menu})
+            await waitForAnimationFrame()
+            assert.strictEqual(expander.querySelector('ul'), menu)
+          }
+
+          input.dispatchEvent(new Event('paste'))
+          triggerInput(input, ':pasted')
+          if (!active) resolve({matched: true, fragment: menu})
+          await waitForAnimationFrame()
+
+          assert.equal(input.value, ':pasted')
+          assert.equal(requests, 1)
+          assert.isNull(expander.querySelector('ul'))
+          assert.notEqual(input.getAttribute('aria-expanded'), 'true')
+        })
+      }
+
+      it('still activates suggestions for ordinary typing', async function () {
+        triggerInput(input, ':a')
+        resolve({matched: true, fragment: menu})
+        await waitForAnimationFrame()
+        assert.strictEqual(expander.querySelector('ul'), menu)
+        assert.equal(input.getAttribute('aria-expanded'), 'true')
+      })
+    })
+  }
+
   describe('use inside a ShadowDOM', function () {
     before(function () {
       customElements.define('wrapper-component', WrapperComponent)
