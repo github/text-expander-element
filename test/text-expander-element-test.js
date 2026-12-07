@@ -523,14 +523,14 @@ describe('text-expander element', function () {
         if (inputTag === 'input') input.type = 'text'
         expander.append(input)
         document.body.append(expander)
-        menu = document.createElement('ul')
-        const item = document.createElement('li')
-        item.setAttribute('role', 'option')
-        item.textContent = ':a'
-        menu.append(item)
         requests = 0
         expander.addEventListener('text-expander-change', event => {
           requests++
+          menu = document.createElement('ul')
+          const item = document.createElement('li')
+          item.setAttribute('role', 'option')
+          item.textContent = event.detail.text
+          menu.append(item)
           event.detail.provide(
             new Promise(done => {
               resolve = done
@@ -572,6 +572,43 @@ describe('text-expander element', function () {
         assert.strictEqual(expander.querySelector('ul'), menu)
         assert.equal(input.getAttribute('aria-expanded'), 'true')
       })
+
+      for (const [order, olderMatched, latestMatched] of [
+        ['older first', true, true],
+        ['latest first', true, true],
+        ['latest first', false, true],
+        ['latest first', true, false]
+      ]) {
+        it(`ignores old results after paste and typing (${order}, old=${olderMatched}, latest=${latestMatched})`, async function () {
+          triggerInput(input, ':a')
+          const olderResolve = resolve
+          const olderMenu = menu
+          input.dispatchEvent(new Event('paste'))
+          triggerInput(input, ':pasted')
+          triggerInput(input, ':pastedx')
+          const latestResolve = resolve
+          const latestMenu = menu
+          assert.equal(requests, 2)
+          let menuWhileLatestPending
+
+          if (order === 'older first') {
+            olderResolve({matched: olderMatched, fragment: olderMenu})
+            await waitForAnimationFrame()
+            menuWhileLatestPending = expander.querySelector('ul')
+            latestResolve({matched: latestMatched, fragment: latestMenu})
+          } else {
+            latestResolve({matched: latestMatched, fragment: latestMenu})
+            await waitForAnimationFrame()
+            olderResolve({matched: olderMatched, fragment: olderMenu})
+          }
+          await waitForAnimationFrame()
+
+          if (order === 'older first') assert.isNull(menuWhileLatestPending)
+          assert.strictEqual(expander.querySelector('ul'), latestMatched ? latestMenu : null)
+          assert.equal(input.getAttribute('aria-expanded') === 'true', latestMatched)
+          assert.equal(input.value, ':pastedx')
+        })
+      }
     })
   }
 

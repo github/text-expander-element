@@ -224,6 +224,8 @@ class TextExpander {
       this.match = match
       const menu = await this.notifyProviders(match)
 
+      if (this.match !== match) return
+
       // Text was cleared while waiting on async providers.
       if (!this.match || !this.isMatchStillValid(match)) {
         this.match = null
