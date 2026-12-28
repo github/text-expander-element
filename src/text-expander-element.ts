@@ -214,6 +214,8 @@ class TextExpander {
   async onInput() {
     if (this.justPasted) {
       this.justPasted = false
+      this.match = null
+      this.deactivate()
       return
     }
 
@@ -221,6 +223,8 @@ class TextExpander {
     if (match) {
       this.match = match
       const menu = await this.notifyProviders(match)
+
+      if (this.match !== match) return
 
       // Text was cleared while waiting on async providers.
       if (!this.match || !this.isMatchStillValid(match)) {
