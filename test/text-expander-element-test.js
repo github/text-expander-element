@@ -508,6 +508,84 @@ describe('text-expander element', function () {
     })
   })
 
+  for (const inputTag of ['input', 'textarea']) {
+    describe(`empty replacement with ${inputTag}`, function () {
+      let expander
+      let input
+      let menu
+      let commits
+
+      beforeEach(async function () {
+        expander = document.createElement('text-expander')
+        expander.keys = ':'
+        input = document.createElement(inputTag)
+        if (inputTag === 'input') input.type = 'text'
+        expander.append(input)
+        document.body.append(expander)
+        menu = document.createElement('ul')
+        const item = document.createElement('li')
+        item.setAttribute('role', 'option')
+        item.textContent = ':cat'
+        menu.append(item)
+        expander.addEventListener('text-expander-change', event => {
+          event.detail.provide({matched: true, fragment: menu})
+        })
+        commits = []
+        expander.addEventListener('text-expander-committed', event => commits.push(event.detail.input))
+        input.focus()
+        input.value = 'before :cat after'
+        input.setSelectionRange(11, 11)
+        input.dispatchEvent(new InputEvent('input'))
+        await waitForAnimationFrame()
+        assert.strictEqual(expander.querySelector('ul'), menu)
+      })
+
+      afterEach(function () {
+        document.body.innerHTML = ''
+      })
+
+      for (const [name, suffix, continued, method, insertion] of [
+        ['default suffix', null, false, 'click', ' '],
+        ['custom suffix', '!', false, 'Enter', '!'],
+        ['empty suffix', '', false, 'Enter', ''],
+        ['continued expansion', '!', true, 'click', '']
+      ]) {
+        it(`removes the matched query with ${name}`, function () {
+          if (suffix !== null) expander.setAttribute('suffix', suffix)
+          expander.addEventListener('text-expander-value', event => {
+            event.detail.value = ''
+            event.detail.continue = continued
+          })
+
+          if (method === 'click') menu.querySelector('li').click()
+          else input.dispatchEvent(new KeyboardEvent('keydown', {key: method, cancelable: true}))
+
+          assert.equal(input.value, `before ${insertion} after`)
+          assert.equal(input.selectionStart, 7 + insertion.length)
+          assert.equal(input.selectionEnd, 7 + insertion.length)
+          assert.deepEqual(commits, [input])
+          assert.isNull(expander.querySelector('ul'))
+        })
+      }
+
+      for (const mode of ['unset', 'null', 'canceled']) {
+        it(`does not commit a ${mode} replacement`, function () {
+          if (mode !== 'unset') {
+            expander.addEventListener('text-expander-value', event => {
+              event.detail.value = mode === 'null' ? null : ''
+              if (mode === 'canceled') event.preventDefault()
+            })
+          }
+          menu.querySelector('li').click()
+
+          assert.equal(input.value, 'before :cat after')
+          assert.deepEqual(commits, [])
+          assert.strictEqual(expander.querySelector('ul'), menu)
+        })
+      }
+    })
+  }
+
   describe('use inside a ShadowDOM', function () {
     before(function () {
       customElements.define('wrapper-component', WrapperComponent)

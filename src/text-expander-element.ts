@@ -162,7 +162,7 @@ class TextExpander {
     const canceled = !this.expander.dispatchEvent(new CustomEvent('text-expander-value', {cancelable: true, detail}))
     if (canceled) return
 
-    if (!detail.value) return
+    if (!detail.value && detail.value !== '') return
 
     let suffix = this.expander.getAttribute('suffix') ?? ' '
 
